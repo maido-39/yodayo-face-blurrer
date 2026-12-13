@@ -1,0 +1,31 @@
+# Builds the Windows (DirectML) package and attaches it to the release. Not tested by the author.
+name: windows-release
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo build --release
+      - name: Package
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p dist/models
+          cp target/release/face_blur.exe dist/
+          cp target/release/*.dll dist/ || true
+          gh release download "${{ github.event.release.tag_name || 'v0.4.0' }}" -p models.zip -D dist/models-dl
+          unzip -o dist/models-dl/models.zip -d dist/models
+          rm -rf dist/models-dl
+          7z a face_blur-windows-x64.zip ./dist/*
+      - name: Upload
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ github.event.release.tag_name || 'v0.4.0' }}" face_blur-windows-x64.zip --clobber
